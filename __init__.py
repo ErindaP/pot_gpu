@@ -1,20 +1,18 @@
 # -*- coding: utf-8 -*-
 """
 POT GPU - PyTorch GPU-accelerated Optimal Transport algorithms
-Exact implementation matching POT library behavior.
+Pure PyTorch implementation reproducing POT's exact behavior.
 """
 
-from .fused_gromov_exact import (
-    fused_gromov_wasserstein,
-    fused_gromov_wasserstein2,
-    gromov_wasserstein,
-    gromov_wasserstein2,
+
+
+from .fused_gromov_sinkhorn import (
+    fused_gromov_wasserstein_sinkhorn,
+    fused_gromov_wasserstein2_sinkhorn,
 )
 
-__version__ = "0.1.0"
+__version__ = "2.0.0"
 __all__ = [
-    "fused_gromov_wasserstein",
-    "fused_gromov_wasserstein2", 
-    "gromov_wasserstein",
-    "gromov_wasserstein2",
+    "fused_gromov_wasserstein_sinkhorn",
+    "fused_gromov_wasserstein2_sinkhorn",
 ]
