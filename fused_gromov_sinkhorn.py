@@ -83,6 +83,8 @@ def sinkhorn_log_stabilized(
     tol: float = 1e-9,
     stop_interval: int = 10,
     log: bool = False,
+    f0: Optional[torch.Tensor] = None,
+    g0: Optional[torch.Tensor] = None
 ) -> Tuple[torch.Tensor, Optional[Dict[str, torch.Tensor]]]:
     """Solve entropic OT with *stabilized* Sinkhorn in log-domain.
 
@@ -102,8 +104,10 @@ def sinkhorn_log_stabilized(
 
     # log-domain potentials f,g; work in float64 for stability
     dev = C.device
-    f = torch.zeros(ns, dtype=torch.float64, device=dev)
-    g = torch.zeros(nt, dtype=torch.float64, device=dev)
+    f = torch.zeros(C.shape[0], dtype=torch.float64, device=C.device) if f0 is None else f0.to(torch.float64)
+    g = torch.zeros(C.shape[1], dtype=torch.float64, device=C.device) if g0 is None else g0.to(torch.float64)
+    #f = torch.zeros(ns, dtype=torch.float64, device=dev)
+    #g = torch.zeros(nt, dtype=torch.float64, device=dev)
     C64 = C.to(torch.float64)
     a64 = a.to(torch.float64)
     b64 = b.to(torch.float64)
@@ -240,6 +244,7 @@ def generic_conditional_gradient_sinkhorn(
         print(f"{'It.':<5s}|{'Loss':<12s}|{'Rel.d':<12s}|{'Abs.d':<12s}")
         print("-" * 46)
         print(f"{it:<5d}|{cost_G.item():<12.4e}|{'0.0':<12s}|{'0.0':<12s}")
+    f_cache = g_cache = None
 
     while True:
         it += 1
@@ -248,10 +253,13 @@ def generic_conditional_gradient_sinkhorn(
         # Linearisation
         grad = df(G)
         Mi = M_feat + reg_gw * grad
+        s = torch.median(Mi.abs()).item() + 1e-12
+        eps_use = eps * s
 
         # Sous-problème entropique (Sinkhorn stabilisé)
-        Gc, _ = sinkhorn_log_stabilized(a, b, Mi, eps=eps, max_iter=sinkhorn_max_iter, tol=sinkhorn_tol, log=False)
-
+        Gc, logK = sinkhorn_log_stabilized(a, b, Mi, eps=eps_use, max_iter=sinkhorn_max_iter, tol=sinkhorn_tol, log=True, f0=f_cache, g0=g_cache)
+        f_cache = logK['f'] if log else None
+        g_cache = logK['g'] if log else None
         # Direction et line search
         deltaG = Gc - G
         alpha_step, _, cost_G = solve_gromov_linesearch(G, deltaG, cost_G, C1, C2, M_feat, reg_gw, symmetric=False)
